@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated DevMind AI developer profile and cloud-synced user preferences/agent defaults.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Developer display name." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "bio": { "type": "string", "description": "Short developer bio." },
+        "preferredRole": { "type": "string", "description": "Default AI agent role." },
+        "editorFontSizeSp": { "type": "integer", "description": "Editor font size preference (10-20)." },
+        "showLineNumbers": { "type": "boolean", "description": "Show line numbers in code editor." },
+        "autoAnalyzeOnSave": { "type": "boolean", "description": "Run static checks on save." },
+        "streamResponses": { "type": "boolean", "description": "Stream AI responses token-by-token." },
+        "autoScrollTerminal": { "type": "boolean", "description": "Auto-scroll terminal output." },
+        "cloudAutoSync": { "type": "boolean", "description": "Automatically sync changes when online." },
+        "compactCards": { "type": "boolean", "description": "Use compact card density." },
+        "localPcHostLabel": { "type": "string", "description": "Nickname for local Ollama PC." },
+        "enabledAgentRoles": { "type": "string", "description": "Comma-separated enabled agent role IDs." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "ProjectMetadata": {
+      "title": "ProjectMetadata",
+      "description": "Cloud-synced project storage metadata for offline-first DevMind AI workspaces.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectKey": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "projectType": { "type": "string" },
+        "stack": { "type": "string" },
+        "architectureSummary": { "type": "string" },
+        "fileCount": { "type": "integer" },
+        "versionCount": { "type": "integer" },
+        "offlineCached": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectKey", "name", "projectType", "stack", "fileCount", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Project-scoped AI chat conversation thread metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "title": { "type": "string" },
+        "defaultAgentRole": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "lastMessagePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "title", "defaultAgentRole", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persisted chat message synced between Room and Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "role": { "type": "string" },
+        "agentRole": { "type": "string" },
+        "providerUsed": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "projectId", "role", "agentRole", "content", "createdAt", "updatedAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "Multi-agent execution task and autonomous configuration history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "agentRole": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "agentRole", "title", "status", "createdAt", "updatedAt"]
+    },
+    "SkillConfig": {
+      "title": "SkillConfig",
+      "description": "User-enabled and custom engineering skill instruction packs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "instructions": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "builtIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "instructions", "enabled", "builtIn", "createdAt", "updatedAt"]
+    },
+    "ModelSetting": {
+      "title": "ModelSetting",
+      "description": "Non-secret AI model provider configuration synced across devices (never stores API keys).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerType": { "type": "string" },
+        "displayName": { "type": "string" },
+        "endpointUrl": { "type": "string" },
+        "modelName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "lastStatus": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "providerType", "displayName", "modelName", "active", "createdAt", "updatedAt"]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Immutable-style project history snapshot recording milestones, builds, and manual checkpoints.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "versionNumber": { "type": "integer" },
+        "summary": { "type": "string" },
+        "fileCount": { "type": "integer" },
+        "changeSource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "versionNumber", "summary", "fileCount", "changeSource", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private developer profile, preferences, and agent defaults."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectMetadata" },
+      "description": "Private project storage metadata."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Private AI chat conversation threads."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private chat history messages."
+    },
+    "/users/{userId}/agent_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/AgentTask" },
+      "description": "Private multi-agent execution tasks."
+    },
+    "/users/{userId}/skills/{skillId}": {
+      "schema": { "$ref": "#/entities/SkillConfig" },
+      "description": "Private custom and configured skill packs."
+    },
+    "/users/{userId}/model_settings/{configId}": {
+      "schema": { "$ref": "#/entities/ModelSetting" },
+      "description": "Private non-secret model provider configurations."
+    },
+    "/users/{userId}/project_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Private project history and version checkpoints."
+    }
+  }
+}

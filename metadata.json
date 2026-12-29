@@ -1,0 +1,6 @@
+{
+  "name": "DevMind AI",
+  "description": "Hybrid autonomous AI software development platform with multi-agent project builder, code editor, file explorer, terminal viewer, Ollama local AI, and cloud AI integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

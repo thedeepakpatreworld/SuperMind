@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">DevMind AI</string>
+    <string name="nav_hub">Projects</string>
+    <string name="nav_workspace">Studio</string>
+    <string name="nav_toolkit">System</string>
+    <string name="tagline">Hybrid Autonomous Engineering Platform</string>
+    <string name="new_project">New Project</string>
+    <string name="autonomous_build">Autonomous Build</string>
+    <string name="export_zip">Export ZIP</string>
+    <string name="save_file">Save</string>
+    <string name="run_debug">Analyze Code</string>
+    <string name="generate_tests">Generate Tests</string>
+    <string name="empty_projects_title">No Projects Yet</string>
+    <string name="empty_projects_subtitle">Describe any app, game, API, or agent in natural language. DevMind AI architects, writes, audits, and packages real source files.</string>
+    <string name="empty_file_title">Select or Create a File</string>
+    <string name="empty_file_subtitle">Open the file explorer or run the Autonomous Builder to scaffold project source files.</string>
+    <string name="backend_secret_warning">Security Notice: Never embed API keys or server secrets in the Android client. Route private cloud provider credentials through your separately deployable backend server or Firebase AI Logic.</string>
+</resources>
