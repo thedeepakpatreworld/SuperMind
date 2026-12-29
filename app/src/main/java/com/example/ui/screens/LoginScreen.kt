@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Login
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +53,9 @@ import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.core.auth.attemptSilentGoogleSignIn
+import com.example.core.auth.findActivity
 import com.example.core.auth.launchInteractiveGoogleSignIn
+import com.example.core.firebase.FirebaseAvailability
 import com.example.ui.components.IdeCard
 import com.example.ui.components.TagBadge
 import com.example.ui.theme.CrimsonAlert
@@ -64,24 +69,54 @@ import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import kotlinx.coroutines.Job
 
 @Composable
-fun LoginScreen(onAuthSuccess: () -> Unit) {
+fun LoginScreen(onAuthSuccess: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        CredentialManager.create(context.findActivity() ?: context.applicationContext)
+    }
 
     var isLoading by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var silentSignInJob by remember { mutableStateOf<Job?>(null) }
+    var interactiveSignInJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            silentSignInJob?.cancel()
+            interactiveSignInJob?.cancel()
+        }
+    }
 
     // Silent auto sign-in check on startup (uses separate single-option GetGoogleIdOption request)
     LaunchedEffect(Unit) {
-        attemptSilentGoogleSignIn(
+        silentSignInJob = attemptSilentGoogleSignIn(
             context = context,
             credentialManager = credentialManager,
             scope = scope,
-            onSuccess = onAuthSuccess,
-            onUnauthenticated = {}
+            onCredentialSelected = {
+                isLoading = true
+                statusMessage = "Signing in to Firebase..."
+                errorMsg = null
+            },
+            onSuccess = { user ->
+                isLoading = false
+                statusMessage = null
+                onAuthSuccess(user.uid)
+            },
+            onUnauthenticated = {
+                isLoading = false
+                statusMessage = null
+            },
+            onError = { msg ->
+                isLoading = false
+                statusMessage = null
+                errorMsg = msg
+            }
         )
     }
 
@@ -106,12 +141,15 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(12.dp))
-
             Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
             ) {
+                Spacer(Modifier.height(8.dp))
                 val previewPainter = if (LocalInspectionMode.current) {
                     painterResource(R.drawable.ic_devmind_foreground_1798495562132)
                 } else null
@@ -169,7 +207,7 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                val firebaseReady = remember { com.example.core.firebase.FirebaseAvailability.isInitialized(context) }
+                val firebaseReady = remember { FirebaseAvailability.isInitialized(context) }
                 if (!firebaseReady && errorMsg == null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -191,7 +229,7 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                         shape = RoundedCornerShape(12.dp),
                         color = CrimsonDim,
                         border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("google_sign_in_error")
                     ) {
                         Text(
                             text = msg,
@@ -204,21 +242,34 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
 
                 Button(
                     onClick = {
+                        if (isLoading) return@Button
+                        // Cancel any pending silent bottom-sheet request so CredentialManager calls never race.
+                        silentSignInJob?.cancel()
+                        silentSignInJob = null
+                        interactiveSignInJob?.cancel()
+
                         isLoading = true
+                        statusMessage = "Waiting for Google account..."
                         errorMsg = null
-                        launchInteractiveGoogleSignIn(
+                        interactiveSignInJob = launchInteractiveGoogleSignIn(
                             context = context,
                             credentialManager = credentialManager,
                             scope = scope,
-                            onSuccess = {
+                            onCredentialSelected = {
+                                statusMessage = "Signing in to Firebase..."
+                            },
+                            onSuccess = { user ->
                                 isLoading = false
-                                onAuthSuccess()
+                                statusMessage = null
+                                onAuthSuccess(user.uid)
                             },
                             onCancelled = {
                                 isLoading = false
+                                statusMessage = null
                             },
                             onError = { msg ->
                                 isLoading = false
+                                statusMessage = null
                                 errorMsg = msg
                             }
                         )
@@ -233,6 +284,10 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = ObsidianVoid, strokeWidth = 2.dp)
+                        if (!statusMessage.isNullOrBlank()) {
+                            Spacer(Modifier.width(10.dp))
+                            Text(statusMessage.orEmpty(), style = MaterialTheme.typography.titleSmall)
+                        }
                     } else {
                         Icon(Icons.Outlined.Login, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))

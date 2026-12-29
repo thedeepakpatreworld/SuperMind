@@ -57,7 +57,9 @@ class MainActivity : ComponentActivity() {
                     onDispose { }
                 } else {
                     val listener = FirebaseAuth.AuthStateListener { auth ->
-                        currentUserId = auth.currentUser?.uid
+                        val nextUid = auth.currentUser?.uid
+                        android.util.Log.d("Auth", "AuthStateListener changed: signedIn=${nextUid != null}")
+                        currentUserId = nextUid
                     }
                     firebaseAuth.addAuthStateListener(listener)
                     onDispose { firebaseAuth.removeAuthStateListener(listener) }
@@ -73,8 +75,9 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                     currentUserId == null -> LoginScreen(
-                        onAuthSuccess = {
-                            currentUserId = FirebaseAvailability.currentUserOrNull()?.uid
+                        onAuthSuccess = { uid ->
+                            currentUserId = uid.ifBlank { FirebaseAvailability.currentUserOrNull()?.uid.orEmpty() }
+                                .ifBlank { null }
                         }
                     )
                     else -> {
