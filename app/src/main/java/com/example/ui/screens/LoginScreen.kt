@@ -169,6 +169,23 @@ fun LoginScreen(onAuthSuccess: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val firebaseReady = remember { com.example.core.firebase.FirebaseAvailability.isInitialized(context) }
+                if (!firebaseReady && errorMsg == null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CrimsonDim,
+                        border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth().testTag("firebase_missing_notice")
+                    ) {
+                        Text(
+                            text = "Firebase config (google-services.json) is missing in this APK build. Add your Firebase config or download the APK from Google AI Studio to enable Google Sign-In and Cloud Sync.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CrimsonAlert,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
                 errorMsg?.let { msg ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),

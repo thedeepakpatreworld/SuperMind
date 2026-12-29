@@ -76,7 +76,7 @@ fun UserProfileScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val authUser = remember { Firebase.auth.currentUser }
+    val authUser = remember { com.example.core.firebase.FirebaseAvailability.currentUserOrNull() }
     val cloudProfile = state.cloudProfile
 
     var displayName by remember(cloudProfile?.displayName, authUser?.displayName) {

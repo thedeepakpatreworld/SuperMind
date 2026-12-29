@@ -16,6 +16,7 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.auth.signOutGoogle
+import com.example.core.firebase.FirebaseAvailability
 import com.example.core.firebase.configureAppCheck
 import com.example.data.prefs.AppPreferences
 import com.example.di.AppContainer
@@ -25,9 +26,7 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.DevMindTheme
 import com.example.ui.viewmodel.DevMindViewModel
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -50,14 +49,19 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             var showSplash by rememberSaveable { mutableStateOf(true) }
-            var currentUserId by remember { mutableStateOf(Firebase.auth.currentUser?.uid) }
+            var currentUserId by remember { mutableStateOf(FirebaseAvailability.currentUserOrNull()?.uid) }
 
             DisposableEffect(Unit) {
-                val listener = FirebaseAuth.AuthStateListener { auth ->
-                    currentUserId = auth.currentUser?.uid
+                val firebaseAuth = FirebaseAvailability.authOrNull()
+                if (firebaseAuth == null) {
+                    onDispose { }
+                } else {
+                    val listener = FirebaseAuth.AuthStateListener { auth ->
+                        currentUserId = auth.currentUser?.uid
+                    }
+                    firebaseAuth.addAuthStateListener(listener)
+                    onDispose { firebaseAuth.removeAuthStateListener(listener) }
                 }
-                Firebase.auth.addAuthStateListener(listener)
-                onDispose { Firebase.auth.removeAuthStateListener(listener) }
             }
 
             DevMindTheme {
@@ -70,7 +74,7 @@ class MainActivity : ComponentActivity() {
                     )
                     currentUserId == null -> LoginScreen(
                         onAuthSuccess = {
-                            currentUserId = Firebase.auth.currentUser?.uid
+                            currentUserId = FirebaseAvailability.currentUserOrNull()?.uid
                         }
                     )
                     else -> {

@@ -96,7 +96,7 @@ fun DashboardScreen(
     onOpenChat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val user = Firebase.auth.currentUser
+    val user = com.example.core.firebase.FirebaseAvailability.currentUserOrNull()
     val displayName = state.cloudProfile?.displayName?.ifBlank { null }
         ?: user?.displayName?.substringBefore(" ")
         ?: "Engineer"

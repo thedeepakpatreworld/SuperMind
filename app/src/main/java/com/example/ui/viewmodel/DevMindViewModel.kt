@@ -369,7 +369,7 @@ class DevMindViewModel(
                 .collectLatest { profile ->
                     _uiState.update { it.copy(cloudProfile = profile) }
                     if (profile == null) {
-                        val user = Firebase.auth.currentUser
+                        val user = com.example.core.firebase.FirebaseAvailability.currentUserOrNull()
                         if (user != null) {
                             cloudSync.upsertProfile(
                                 displayName = user.displayName ?: "Developer",
@@ -3107,7 +3107,7 @@ class DevMindViewModel(
             _uiState.update { it.copy(errorMessage = validBio.exceptionOrNull()?.message) }
             return
         }
-        val email = Firebase.auth.currentUser?.email.orEmpty()
+        val email = com.example.core.firebase.FirebaseAvailability.currentUserOrNull()?.email.orEmpty()
         viewModelScope.launch {
             val result = cloudSync.upsertProfile(
                 displayName = validName.getOrThrow(),

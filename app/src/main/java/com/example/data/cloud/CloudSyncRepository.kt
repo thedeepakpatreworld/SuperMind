@@ -13,8 +13,8 @@ import com.example.data.local.SkillEntity
 import com.example.data.prefs.AppPreferences
 import com.example.domain.model.ProviderType
 import com.example.domain.model.toCloudCompactInstructions
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import com.example.core.firebase.FirebaseAvailability
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -45,7 +45,7 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
         ?: causes.firstOrNull { it !is CancellationException }
         ?: exception
 
-    val currentUser = Firebase.auth.currentUser
+    val currentUser = FirebaseAvailability.currentUserOrNull()
     val providers = currentUser?.providerData?.map { p ->
         JSONObject().apply {
             put("providerId", p.providerId)
@@ -77,21 +77,28 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
  * client-side validation matching firestore.rules, and zero credential exposure.
  */
 class CloudSyncRepository(
-    private val db: FirebaseFirestore
+    private val dbProvider: () -> FirebaseFirestore?
 ) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
+    constructor(db: FirebaseFirestore) : this({ db })
+
+    constructor(context: Context) : this({
+        FirebaseAvailability.firestoreOrNull(
             context.applicationContext.getString(R.string.firestore_database_id)
         )
-    )
+    })
 
-    private val auth = Firebase.auth
+    private val auth: FirebaseAuth?
+        get() = FirebaseAvailability.authOrNull()
+
+    private fun requireDb(): FirebaseFirestore =
+        dbProvider()
+            ?: throw IllegalStateException("Firebase is not configured in this build (missing google-services.json).")
 
     private fun requireUserId(): String =
-        auth.currentUser?.uid
+        auth?.currentUser?.uid
             ?: throw IllegalStateException("Sign in with Google to use cloud sync.")
 
-    private fun userDoc(uid: String) = db.collection("users").document(uid)
+    private fun userDoc(uid: String) = requireDb().collection("users").document(uid)
 
     // --- Observers ---
 
@@ -135,7 +142,7 @@ class CloudSyncRepository(
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
         if (fsError == null && error is CancellationException) throw error
-        if (auth.currentUser?.uid == uid) {
+        if (auth?.currentUser?.uid == uid) {
             handleFirestoreError(fsError ?: error, op, path)
         }
         throw error
@@ -151,7 +158,7 @@ class CloudSyncRepository(
         prefs: AppPreferences? = null,
         enabledAgentRoles: String = "ARCHITECT,CODER,DEBUGGER,TESTER,REVIEWER"
     ): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             val cleanName = DevMindInputValidator.validateDisplayName(displayName).getOrThrow()
@@ -198,10 +205,10 @@ class CloudSyncRepository(
     }
 
     suspend fun syncPreferencesOnly(prefs: AppPreferences, enabledAgentRoles: String): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
-            val user = auth.currentUser
+            val user = auth?.currentUser
             val ref = userDoc(uid)
             path = ref.path
             val existing = ref.get().await()
@@ -240,7 +247,7 @@ class CloudSyncRepository(
     // --- 2. projects ---
 
     suspend fun upsertProject(project: ProjectEntity, fileCount: Int, versionCount: Int): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/projects"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/projects"
         return try {
             val uid = requireUserId()
             val cleanName = DevMindInputValidator.validateProjectName(project.name).getOrThrow()
@@ -289,7 +296,7 @@ class CloudSyncRepository(
         lastMessagePreview: String,
         conversationId: String = ""
     ): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/conversations"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/conversations"
         return try {
             val uid = requireUserId()
             val safeProjId = DevMindInputValidator.sanitizeId(projectId)
@@ -328,7 +335,7 @@ class CloudSyncRepository(
     // --- 4. messages (immutable create-only history) ---
 
     suspend fun createMessage(message: ChatMessageEntity): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/messages"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/messages"
         return try {
             val uid = requireUserId()
             val cleanContent = DevMindInputValidator.validateMessageContent(message.content).getOrThrow()
@@ -368,7 +375,7 @@ class CloudSyncRepository(
     // --- 5. agent_tasks ---
 
     suspend fun upsertAgentTask(task: AgentTaskEntity): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/agent_tasks"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/agent_tasks"
         return try {
             val uid = requireUserId()
             val safeId = DevMindInputValidator.sanitizeId(task.id)
@@ -412,7 +419,7 @@ class CloudSyncRepository(
     // --- 6. skills ---
 
     suspend fun upsertSkill(skill: SkillEntity): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/skills"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/skills"
         return try {
             val uid = requireUserId()
             val (name, category, instructions) = DevMindInputValidator.validateSkill(
@@ -465,7 +472,7 @@ class CloudSyncRepository(
     // --- 7. model_settings (zero secrets / API keys) ---
 
     suspend fun upsertModelSetting(config: ModelConfigEntity): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/model_settings"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/model_settings"
         return try {
             val uid = requireUserId()
             val allowLocal = ProviderType.fromName(config.providerType) == ProviderType.OLLAMA_LOCAL
@@ -502,7 +509,7 @@ class CloudSyncRepository(
     // --- 8. project_versions (immutable history checkpoints) ---
 
     suspend fun createProjectVersion(version: ProjectVersionEntity): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/project_versions"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/project_versions"
         return try {
             val uid = requireUserId()
             val safeId = DevMindInputValidator.sanitizeId(version.id)
@@ -533,7 +540,7 @@ class CloudSyncRepository(
 
     // --- One-shot fetch helpers for offline cache hydration ---
 
-    suspend fun fetchProfile(): Result<UserCloudProfile?> = fetchDoc("users/${auth.currentUser?.uid ?: ""}") {
+    suspend fun fetchProfile(): Result<UserCloudProfile?> = fetchDoc("users/${auth?.currentUser?.uid ?: ""}") {
         userDoc(requireUserId()).get().await()
             .toObject(UserCloudProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
     }
@@ -555,7 +562,7 @@ class CloudSyncRepository(
     }
 
     private suspend fun <T> fetchCollection(collectionName: String, clazz: Class<T>): Result<List<T>> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/$collectionName"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/$collectionName"
         return try {
             val uid = requireUserId()
             path = "users/$uid/$collectionName"
@@ -570,7 +577,7 @@ class CloudSyncRepository(
     }
 
     private suspend fun deleteSubdoc(collectionName: String, docId: String): Result<Unit> {
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/$collectionName/$docId"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/$collectionName/$docId"
         return try {
             val uid = requireUserId()
             val ref = userDoc(uid).collection(collectionName).document(docId)
